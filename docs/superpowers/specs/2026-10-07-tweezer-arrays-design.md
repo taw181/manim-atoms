@@ -25,8 +25,8 @@ variant.
 
 | Question | Decision |
 |---|---|
-| How atoms move | The SLM hologram updates: empty traps go out, all loaded traps move at once. No AOD tweezer. |
-| 3D method | Orthographic projection drawn on a flat scene, as `BlochView` and the MOT's oblique view are. No `ThreeDScene`. |
+| How atoms move | The SLM hologram updates: empty traps go out, all loaded traps move at once. (Revised 2026-12-08: `TweezerArray3DAOD` also shows a moving AOD tweezer carrying atoms one at a time.) |
+| 3D method | Projection drawn on a flat scene, as `BlochView` and the MOT's oblique view are. No `ThreeDScene`. (Revised 2026-12-08: `TiltedView` takes an eye distance for perspective, and the tilted array's beams are glowing light rather than solids.) |
 | Where it lives | A new top-level topic, `manim_atoms.tweezers`, beside `interferometry` and `trapping`. |
 | Phase colours | One cyclic (wrapping) ramp for every phase map: 0 and 2π are the same colour, so a wrap shows no edge. |
 | Species | None named. Tweezer light is far-detuned and takes its own pale colour; no level scheme. |

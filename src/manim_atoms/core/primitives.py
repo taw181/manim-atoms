@@ -1,7 +1,8 @@
 """Atoms, laser pulses and the recoil they hand over: the atom-interferometry
 building blocks every other scene is drawn with.
 
-- mobjects: make_atom, make_molecule, make_cloud, make_laser_pulse,
+- mobjects: make_atom (make_glowing_atom where it sits among beams),
+  make_molecule, make_cloud, make_laser_pulse,
   make_guide, and the recoil arrow momentum_arrow (brought on by grow) and
   the k marker make_k_arrow;
 - RydbergAtom: an atom with its Rydberg electron's orbit round it, which
@@ -36,6 +37,28 @@ def make_atom(color=ATOM_COLOR, radius=ATOM_RADIUS, opacity=1.0):
         stroke_width=ATOM_STROKE_WIDTH,
     )
     return VGroup(body)
+
+
+def make_glowing_atom(color=ATOM_COLOR, radius=ATOM_RADIUS, opacity=1.0):
+    """An atom drawn as a point of light: make_atom's disc, a halo round it
+    fading out in nested layers, and a near-white core.
+
+    For an atom seen among glowing beams on the dark ground, where a flat
+    disc looks pasted on. ``atom[0]`` is the disc, as in make_atom, so it
+    recolours the same way; the halo and core keep the colour it was made in.
+    """
+    atom = make_atom(color, radius, opacity)
+    halo_radius = radius * GLOW_HALO_RATIO
+    halo = VGroup(*[
+        Circle(radius=halo_radius * (1 - k / GLOW_HALO_LAYERS) + radius * k / GLOW_HALO_LAYERS,
+               stroke_width=0, fill_color=color,
+               fill_opacity=opacity * GLOW_HALO_OPACITY / GLOW_HALO_LAYERS)
+        for k in range(GLOW_HALO_LAYERS)
+    ])
+    core = Circle(radius=radius * GLOW_CORE_RATIO, stroke_width=0,
+                  fill_color=lighten(color, GLOW_CORE_LIGHTEN), fill_opacity=opacity)
+    atom.add(halo, core)
+    return atom
 
 
 def make_molecule(color, radius=ATOM_RADIUS, opacity=1.0):

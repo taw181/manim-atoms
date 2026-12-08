@@ -1,12 +1,12 @@
 ---
 name: tweezer-scenes
-description: Build or change a tweezer-array or SLM hologram scene in manim-atoms — an array of optical tweezers loaded, imaged and rearranged, seen from above or from an angle with each trap a focused beam; a phase mask beside the focal plane it makes; gratings, lens phases, Gerchberg-Saxton iteration, Zernike modes and aberration correction; the optical train from an SLM to the atoms; molecules and Rydberg atoms in neighbouring traps and a gate between them, beside their level scheme. Use it whenever the scene is about single atoms or molecules in tweezers or about shaping light with a phase mask. Use it with the base manim-atoms skill.
+description: Build or change a tweezer-array or SLM hologram scene in manim-atoms — an array of optical tweezers loaded, imaged and rearranged (by updating the hologram or by a moving AOD tweezer), seen from above or from an angle in perspective with each trap a glowing focused beam; a phase mask beside the focal plane it makes; gratings, lens phases, Gerchberg-Saxton iteration, Zernike modes and aberration correction; the optical train from an SLM to the atoms; molecules and Rydberg atoms in neighbouring traps and a gate between them, beside their level scheme. Use it whenever the scene is about single atoms or molecules in tweezers or about shaping light with a phase mask. Use it with the base manim-atoms skill.
 ---
 
 # Tweezer scenes
 
 Read the base `manim-atoms` skill first. Tweezer scenes are of three kinds:
-the array (traps, atoms, moves), the light that makes it (masks, focal
+the array (traps, atoms, moves, by the hologram or by a moving tweezer), the light that makes it (masks, focal
 planes, the optical train), and what is done with the particles once they
 are in place (a gate).
 
@@ -73,35 +73,64 @@ An odd block in an odd array sits on the array's own sites. An even block
 in an odd array does not, and is still safe: the plan keeps traps at least
 pitch/√2 apart whatever the block.
 
-### 2. The same array from an angle
+### 2. The same array from an angle, as light
 
-Worked example: `TweezerArray3D`.
+Worked examples: `TweezerArray3D` (rearranged by the hologram) and
+`TweezerArray3DAOD` (by a moving tweezer), on the same array.
 
 ```python
-from manim_atoms.tweezers.tools.beams import (
-    TW_AZIMUTH, TW_ELEVATION, focal_plane, hourglass_trap)
+from manim_atoms.core.primitives import make_glowing_atom
+from manim_atoms.tweezers.tools.beams import glowing_mover, glowing_trap
 
-elevation, azimuth, shown = ValueTracker(PI / 2), ValueTracker(0), ValueTracker(0)
-view = TiltedView(CENTER, SCALE, elevation, azimuth)
-array = TweezerArray(sites, view, draw_trap=hourglass_trap)
+elevation, azimuth = ValueTracker(PI / 2), ValueTracker(0)
+view = TiltedView(CENTER, SCALE, elevation, azimuth, distance=18)  # perspective
+array = TweezerArray(sites, view, draw_trap=glowing_trap, atom_radius=0.11,
+                     draw_atom=make_glowing_atom, draw_mover=glowing_mover)
 array.on.set_value(1)                                  # lit from the start
-plane = focal_plane(view, HALF, HALF, shown)
-self.add(elevation, azimuth, shown, *array.trackers, plane, array)
-self.play(elevation.animate.set_value(TW_ELEVATION),
-          azimuth.animate.set_value(TW_AZIMUTH), shown.animate.set_value(1))
+self.add(elevation, azimuth, *array.trackers, array)
+self.play(elevation.animate.set_value(28 * DEGREES),
+          azimuth.animate.set_value(30 * DEGREES))
 ```
 
-There is no perspective and no lighting: it is a projection on a flat
-scene. A beam is a solid with a hard edge, cut off `TW_REACH` either side
-of its focus, and a nearer beam hides the ones behind it; the atoms are
-drawn over all the light. A beam that fades out, or adds to the ones behind
-it, turns a full array into haze. Seen from the side there is room for
-fewer traps than from above: `TweezerArray3D` is 6 x 6 against the
-top-down scenes' 9 x 9, at twice the pitch. To change how
-a beam looks, change `TW_RAYLEIGH` (how fast it flares) and `TW_REACH` (how
-far it is drawn), keep its flared end narrower than the gap to the next
-column, and compare candidates side by side in one still, with every trap
-lit, before choosing.
+- **Each beam is light, not a solid**: nested translucent hourglasses,
+  each filled with a gradient that is brightest at the focus and fades to
+  nothing at `TW_GLOW_REACH` (`beam_brightness`), so beams add where they
+  cross. Keep them thin (`TW_GLOW_WAIST`, a sixteenth of the pitch) and
+  dim (`TWEEZER_GLOW_OPACITY`): wider or brighter and a 9 x 9 array turns
+  to haze. The atoms are `make_glowing_atom`, drawn over all the light.
+- **Perspective** is `TiltedView(..., distance=D)`, in the array's own
+  units: nearer beams and atoms are drawn larger
+  (`view.magnification`). Looking straight down, the plane is drawn
+  exactly as without it, so the top-down opening matches the top-down
+  scenes.
+- **Seen straight down a beam is only its spot**; the body comes up as the
+  view tilts.
+- **For a few traps seen close** (`MoleculeRydbergGate`), `hourglass_trap`
+  draws each beam as a hard-edged solid that hides the ones behind it, with
+  `focal_plane` under them. Compare candidates side by side in one still,
+  with every trap lit, before choosing.
+
+### 2a. Rearranged by a moving (AOD) tweezer
+
+```python
+from manim_atoms.tweezers.physics.rearrangement import plan_aod
+
+plan = plan_aod(sites, loaded, targets, PITCH, AOD_SPEED / SCALE,
+                AOD_GRAB_TIME, AOD_STAGGER)           # speed in the array's units
+array.rearrange(plan)                                  # the static traps stay on
+self.play(array.ringed.animate.set_value(1))
+self.play(array.moved.animate.set_value(1), rate_func=linear,
+          run_time=plan.duration)                      # moved runs the whole schedule
+```
+
+The static traps stay where they are and on: `off` does nothing under an
+AodPlan. Each atom outside the block that is wanted is carried by a
+moving tweezer (`draw_mover`, `glowing_mover`'s gold) along the lanes
+between the traps (`lane_path`, never nearer a site than pitch / 2), and
+the spares are left where they are. Moves start shortest first,
+`AOD_STAGGER` apart, later where two atoms on the move would come within
+pitch / 2. Run `moved` with `rate_func=linear`: it is the schedule's
+clock.
 
 ### 3. A mask beside the focal plane it makes
 
@@ -214,8 +243,11 @@ n = 59), and recolour it through `atom.body`: `atom[0]` is the orbit.
 - Take a frame in the middle of every move, not only at the stops.
 - Top-down: neighbouring spots do not merge, and an atom is told apart
   from its spot.
-- Tilted: with every trap lit, each beam's outline can be followed from
-  end to end, and every atom shows.
+- Tilted: with every trap lit, each beam can be followed from end to end,
+  the array does not haze over, and every atom shows. No beam runs off the
+  frame mid-tilt.
+- AOD: take a frame mid-move; the moving tweezers stand out from the
+  static beams.
 - A loop's first and last frames are the same picture (`frames.py --final`
   is 0.3 s early: compare with the true last frame, or check the geometry).
 - A focal-plane picture and what it is a picture of move the same way.

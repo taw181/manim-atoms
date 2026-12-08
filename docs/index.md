@@ -42,6 +42,7 @@ as `manim.ValueTracker`, or leave them unticked. -->
 ## Atoms and clouds
 
 - **An atom** (a disc you recolour through `atom[0]`), recoloured on a state change. `core.primitives`: `make_atom`, `state_colors`.
+- **An atom as a point of light** (the disc with a halo and a hot core), for one sitting among glowing beams. `core.primitives`: `make_glowing_atom`.
 - **A Rydberg atom**: the atom's disc with its Rydberg electron's orbit round it, a far larger disc with a ring at its edge that fades in and out as the atom is excited. `core.primitives`: `RydbergAtom`, with `RydbergAtom.excite`, `RydbergAtom.relax` and `RydbergAtom.flop` as the animations (to the Rydberg state, back, and a Rabi flop there and back), and `RydbergAtom.set_excitation` to draw it from a number every frame.
 - **A diatomic molecule** (two unlike discs bound together, recoloured through both). `core.primitives`: `make_molecule`.
 - **The colour of an atom shared among several states**, mixed by their populations. `core.primitives`: `state_mix`.
@@ -193,9 +194,11 @@ as `manim.ValueTracker`, or leave them unticked. -->
 ## Tweezer arrays
 
 - **The array's numbers**: its sites, which of them load, and the plan that rearranges the loaded ones into a block, every trap moving at once. `tweezers.physics.rearrangement`: `square_sites`, `load_sites`, `plan_rearrangement`, `Plan`, `positions`, `longest_move`.
-- **A plane seen from an angle** on a flat scene, tilting and turning on trackers: where a point lands, what is in front, a circle in the plane. `core.projection`: `TiltedView`, with `TiltedView.point`, `TiltedView.depth`, `TiltedView.squash`, `TiltedView.rise`, `TiltedView.disc` and `TiltedView.outline`.
-- **A tweezer array**: traps as bright as their power, the atoms in them, and the unwanted traps going out and the rest moving, all on trackers. Drawn through a `core.projection.TiltedView`. `tweezers.tools.tweezer_array`: `TweezerArray`, with `spot_trap` as the trap seen end on.
-- **A tweezer seen from the side**: a focused Gaussian beam through a tilted view, a hard-edged solid cut off either side of its focus that hides the beams behind it; and the outline of the focal plane. `tweezers.tools.beams`: `hourglass_trap`, `beam_half_width`, `focal_plane`.
+- **Rearranging by a moving (AOD) tweezer** over a static array: atoms carried in one at a time along the lanes between the traps, staggered so no two on the move come near, and where each is at a given time. `tweezers.physics.rearrangement`: `plan_aod`, `AodPlan`, `AodPlan.duration`, `lane_path`, `carried`.
+- **A plane seen from an angle** on a flat scene, tilting and turning on trackers, orthographic or in perspective: where a point lands, how much it is magnified, what is in front, a circle in the plane. `core.projection`: `TiltedView`, with `TiltedView.point`, `TiltedView.magnification`, `TiltedView.depth`, `TiltedView.squash`, `TiltedView.rise`, `TiltedView.disc` and `TiltedView.outline`.
+- **A tweezer array**: traps as bright as their power, the atoms in them, and the unwanted traps going out and the rest moving, or moving tweezers carrying atoms between them, all on trackers. Drawn through a `core.projection.TiltedView`. `tweezers.tools.tweezer_array`: `TweezerArray`, with `TweezerArray.trap_positions`, `TweezerArray.atom_positions` and `TweezerArray.movers`, and `spot_trap` as the trap seen end on.
+- **A tweezer seen from the side as light**: a long thin glowing beam, brightest at its focus and fading toward its ends, translucent so beams add where they cross; a moving tweezer the same in its own gold. For a whole array in perspective. `tweezers.tools.beams`: `glowing_trap`, `glowing_mover`, `beam_brightness`.
+- **A tweezer seen from the side as a solid**: a focused Gaussian beam through a tilted view, a hard-edged solid cut off either side of its focus that hides the beams behind it; and the outline of the focal plane. For a few traps seen close. `tweezers.tools.beams`: `hourglass_trap`, `beam_half_width`, `focal_plane`.
 - **A hologram scene's pieces**: an array's spots in the hologram's units, its mask at each step of the iteration, the crop of the focal plane, a picture's frame and label, and a bar per trap or per mode. `tweezers.tools.holograms`: `grid_spots`, `spots_from_sites`, `starting_mask`, `iterate_hologram`, `focal_view`, `framed`, `panel_label`, `bar_chart`.
 - **Light traced through thin lenses**, as a ray or as the band between two. `tweezers.tools.holograms`: `trace_ray`, `beamlet`.
 - **A gate between two molecules through a Rydberg atom**, in numbers. `tweezers.physics.molecule_gate`:
@@ -297,7 +300,7 @@ Copy from these when building something similar.
 - **A staged sequence with a moving camera.** `trapping.scenes.cooling`: `CoolingSequence`. Also `trapping.scenes.dipole`: `DipoleTrapLoading`; and `trapping.scenes.slicing`: `VelocitySlicing`.
 - **Video on the scene's clock.** `trapping.scenes.sequence`: `ExperimentSequence`, `ExperimentSequenceSimple`.
 - **A tweezer array loaded, imaged and rearranged**, from above; and the same as a clip that loops. `tweezers.scenes.rearrangement`: `TweezerRearrangement`, `TweezerRearrangementLoop`.
-- **A top-down picture tilting into a view from an angle**, and a clip that turns it. `tweezers.scenes.array_3d`: `TweezerArray3D`, `TweezerArray3DLoop`.
+- **A top-down picture tilting into a view from an angle in perspective**, each trap a glowing beam, rearranged there by the hologram or by a moving tweezer, and a clip that turns it. `tweezers.scenes.array_3d`: `TweezerArray3D`, `TweezerArray3DAOD`, `TweezerArray3DLoop`.
 - **A picture recomputed every frame from trackers** (a mask and the focal plane it makes). `tweezers.scenes.holography`: `PhaseMaskBuildingBlocks`.
 - **An algorithm stepped through, then run** (pictures, bars and a number all read from one step counter). `tweezers.scenes.holography`: `HologramIteration`.
 - **A table of pictures, then a quantity taken away term by term.** `tweezers.scenes.holography`: `ZernikeCorrection`.

@@ -60,6 +60,15 @@ ATOM_STROKE_WIDTH = 2
 # A molecule is two unlike atoms bound together: the smaller one this share
 # of the larger one's radius, their centres this many of those radii apart,
 # so the two discs overlap, along a bond tilted this far from the horizontal.
+# An atom drawn as a point of light, where it sits among beams on a dark
+# ground: the disc, a halo round it this many radii across fading out in
+# nested layers, and a near-white core at its heart, so it reads as lit
+# rather than painted on.
+GLOW_HALO_RATIO = 3.2  # the halo's radius, in the atom's radii
+GLOW_HALO_OPACITY = 0.45  # summed over its layers, at the centre
+GLOW_HALO_LAYERS = 6
+GLOW_CORE_RATIO = 0.45  # the hot core's radius, in the atom's radii
+GLOW_CORE_LIGHTEN = 0.7  # how far the core is lightened toward white
 MOLECULE_ATOM_RATIO = 0.62
 MOLECULE_BOND = 1.05
 MOLECULE_TILT = 0.6

@@ -24,6 +24,27 @@ TWEEZER_LAYERS = 4  # nested shapes across the beam, as a Gaussian profile
 TWEEZER_SOLID_OPACITY = 0.3  # the fill, at full power
 TWEEZER_EDGE_STYLE = dict(stroke_width=1.5, stroke_opacity=0.75)
 TWEEZER_BACKING_COLOR = PLOT_BACKGROUND
+# A beam seen from the side as light rather than a solid: nested
+# translucent hourglasses, each brightest at the focus and fading toward
+# its ends, so overlapping beams brighten one another and the array reads as
+# a set of glowing threads.
+TWEEZER_GLOW_OPACITY = 0.3  # summed over the layers, on the axis at the focus
+TWEEZER_GLOW_LAYERS = 4  # nested hourglasses across the beam
+TWEEZER_GLOW_STOPS = 15  # gradient stops along the beam, end to end
+TWEEZER_GLOW_FLOOR = 0.3  # the brightness far from the focus, before the ends fade
+TWEEZER_GLOW_FADE = 0.45  # share of the way to an end at which the fade begins
+# A moving (AOD) tweezer carrying an atom between the static traps: also
+# far-detuned, so no transition's colour, but a deeper gold than the static
+# traps' pale white, and brighter and a little wider, so it stands out from
+# the array it threads through.
+TWEEZER_MOVER_COLOR = ManimColor("#ffc85a")
+TWEEZER_MOVER_OPACITY = 0.9
+TWEEZER_MOVER_WIDTH = 1.4  # its waist, in the static traps' waists
+# They travel faster than the hologram's traps slide: an atom at a time,
+# with the next setting off before the last has arrived.
+AOD_SPEED = 2.4  # scene units per second
+AOD_GRAB_TIME = 0.25  # for a moving tweezer to come up under its atom, or go
+AOD_STAGGER = 0.35  # between one move's start and the next
 # Traps move at one speed, so a longer move takes visibly longer.
 TWEEZER_SPEED = 0.9
 # A site an atom is wanted at: a reference, so a thin ring in the

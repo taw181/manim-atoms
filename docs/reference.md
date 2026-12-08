@@ -16,7 +16,7 @@ this page is for looking a name up. Paths are under `manim_atoms`.
 
 - *colour scheme*: `ATOM_COLOR`, `KICKED_COLOR`, `LASER_COLOR`, `GUIDE_COLOR`
 - *type*: `FONT_TITLE`, `FONT_STATE`, `FONT_ANNOTATION`, `FONT_LEGEND`, `FONT_K`
-- *atoms*: `ATOM_RADIUS`, `LEGEND_ATOM_RADIUS`, `ATOM_STROKE_WIDTH`, `MOLECULE_ATOM_RATIO`, `MOLECULE_BOND`, `MOLECULE_TILT`, `RYDBERG_COLOR`, `RYDBERG_ORBIT_RADIUS`, `RYDBERG_ORBIT_FILL`, `RYDBERG_ORBIT_EDGE_STYLE`
+- *atoms*: `ATOM_RADIUS`, `LEGEND_ATOM_RADIUS`, `ATOM_STROKE_WIDTH`, `GLOW_HALO_RATIO`, `GLOW_HALO_OPACITY`, `GLOW_HALO_LAYERS`, `GLOW_CORE_RATIO`, `GLOW_CORE_LIGHTEN`, `MOLECULE_ATOM_RATIO`, `MOLECULE_BOND`, `MOLECULE_TILT`, `RYDBERG_COLOR`, `RYDBERG_ORBIT_RADIUS`, `RYDBERG_ORBIT_FILL`, `RYDBERG_ORBIT_EDGE_STYLE`
 - *laser pulses*: `PULSE_LENGTH`, `PULSE_AMPLITUDE`, `PULSE_CYCLES`, `PULSE_STROKE_WIDTH`, `PULSE_TAPER`
 - *line styles*: `GUIDE_STYLE`, `TRAJECTORY_STYLE`, `RECOIL_ARROW_STYLE`, `K_ARROW_STYLE`, `FLASH_STYLE`
 - *pacing*: `V`, `PULSE_SPEED`
@@ -108,6 +108,7 @@ this page is for looking a name up. Paths are under `manim_atoms`.
 `src/manim_atoms/core/primitives.py` — Atoms, laser pulses and the recoil they hand over: the atom-interferometry building blocks every other scene is drawn with.
 
 - `make_atom(color=ATOM_COLOR, radius=ATOM_RADIUS, opacity=1.0)`: An atom drawn as a flat filled disc.
+- `make_glowing_atom(color=ATOM_COLOR, radius=ATOM_RADIUS, opacity=1.0)`: An atom drawn as a point of light: make_atom's disc, a halo round it fading out in nested layers, and a near-white core.
 - `make_molecule(color, radius=ATOM_RADIUS, opacity=1.0)`: A diatomic molecule drawn as two unlike atoms bound together: a disc of ``radius`` and a smaller one overlapping it, both in ``color``, centred on the pair. Recolour it through both of its pieces.
 - class `RydbergAtom(VGroup)`: An atom that can be excited to a Rydberg state: the house disc (``body``) and, round it, the Rydberg electron's orbit (``orbit``), a disc of ``orbit_radius`` with a ring at its edge, as visible as the atom is excited.
   - `.set_excitation(share, rydberg_color=None)`: Draw the atom ``share`` of the way to the Rydberg state (0 to 1), which is in ``rydberg_color`` from now on if that is given.
@@ -136,8 +137,9 @@ this page is for looking a name up. Paths are under `manim_atoms`.
 
 `src/manim_atoms/core/projection.py` — A plane seen from an angle, drawn on a flat scene.
 
-- class `TiltedView()`: An orthographic view of the x-y plane from ``elevation`` above it, turned by ``azimuth`` about z, with the world's origin at ``center`` on screen and one world unit drawn ``scale`` long.
+- class `TiltedView()`: A view of the x-y plane from ``elevation`` above it, turned by ``azimuth`` about z, with the world's origin at ``center`` on screen and one world unit at the origin drawn ``scale`` long.
   - `.point(v)`: Where the world point ``v`` (x, y and optionally z) lands on screen.
+  - `.magnification(v)`: How much larger than at the origin's depth a length at ``v`` is drawn: 1 in an orthographic view, more than 1 nearer the eye.
   - `.depth(v)`: How near the viewer ``v`` is: paint in order of increasing depth.
   - `.squash()`: How much a length in the plane, running away from the viewer, is foreshortened: 1 looking straight down, 0 edge on.
   - `.rise()`: How long a unit step along z is drawn, before ``scale``: 0 looking straight down, 1 edge on.
@@ -542,7 +544,7 @@ this page is for looking a name up. Paths are under `manim_atoms`.
 
 `src/manim_atoms/tweezers/style.py` — The tweezer scenes' style: the core house style plus the tweezer array, its beams and the holograms that make it.
 
-- *the tweezers*: `TWEEZER_COLOR`, `TWEEZER_OPACITY`, `TWEEZER_LAYERS`, `TWEEZER_SOLID_OPACITY`, `TWEEZER_EDGE_STYLE`, `TWEEZER_BACKING_COLOR`, `TWEEZER_SPEED`, `TARGET_RING_STYLE`, `FOCAL_PLANE_STYLE`, `FONT_STEP`, `STEP_COLOR`
+- *the tweezers*: `TWEEZER_COLOR`, `TWEEZER_OPACITY`, `TWEEZER_LAYERS`, `TWEEZER_SOLID_OPACITY`, `TWEEZER_EDGE_STYLE`, `TWEEZER_BACKING_COLOR`, `TWEEZER_GLOW_OPACITY`, `TWEEZER_GLOW_LAYERS`, `TWEEZER_GLOW_STOPS`, `TWEEZER_GLOW_FLOOR`, `TWEEZER_GLOW_FADE`, `TWEEZER_MOVER_COLOR`, `TWEEZER_MOVER_OPACITY`, `TWEEZER_MOVER_WIDTH`, `AOD_SPEED`, `AOD_GRAB_TIME`, `AOD_STAGGER`, `TWEEZER_SPEED`, `TARGET_RING_STYLE`, `FOCAL_PLANE_STYLE`, `FONT_STEP`, `STEP_COLOR`
 - *a gate in the array*: `STATIC_FIELD_COLOR`, `STATIC_FIELD_ARROW_STYLE`, `ADDRESSING_BEAM_OPACITY`, `COUPLING_LINK_STYLE`, `ENVELOPE_STROKE_WIDTH`, `ENVELOPE_AXIS_STYLE`, `ENVELOPE_MARKER_RADIUS`
 - *holograms*: `FOCAL_SPOT_COLOR`, `BAR_COLOR`, `BAR_BASELINE_STYLE`, `FONT_READOUT`, `FONT_MODE`, `TRANSFORM_ARROW_STYLE`
 
@@ -571,6 +573,11 @@ this page is for looking a name up. Paths are under `manim_atoms`.
 - `plan_rearrangement(sites, loaded, targets)`: Pair loaded traps with target sites so the summed squared distance is least, and drop the loaded traps left over.
 - `positions(plan, share)`: Every kept trap ``share`` of the way from its start to its end.
 - `longest_move(plan)`: The farthest any kept trap travels: what sets how long the move takes.
+- class `AodPlan()`: A rearrangement by a moving (AOD) tweezer over a static array.
+  - `.duration()`: When the last move ends, in seconds from the first one's start.
+- `lane_path(start, end, pitch)`: The way from site ``start`` to site ``end`` through the gaps between the traps: half a pitch out into the lane between rows, along it to the lane between columns beside ``end``, along that, and half a pitch in. Every point but the ends is at least pitch / 2 from every site.
+- `carried(plan, t)`: Where each move's atom is at time ``t`` (seconds from the first move's start), (n, 2), and how bright its moving tweezer is, (n,): 0 before the move and after it, rising and falling over ``grab`` at either end. Before its move an atom sits at its source; after it, at its target.
+- `plan_aod(sites, loaded, targets, pitch, speed, grab, stagger, step=0.01)`: Fill every empty site of the block at ``targets`` with atoms carried in from outside it by a moving tweezer, one move per atom.
 
 ### `tweezers.tools.beams`
 
@@ -578,6 +585,9 @@ this page is for looking a name up. Paths are under `manim_atoms`.
 
 - `beam_half_width(z, waist=TW_SPOT_RADIUS, rayleigh=TW_RAYLEIGH)`: A Gaussian beam's 1/e^2 radius a distance z from its focus: w0 sqrt(1 + (z / z_R)^2).
 - `hourglass_trap(view, at, power, waist=TW_SPOT_RADIUS, rayleigh=TW_RAYLEIGH, reach=TW_REACH)`: One trap seen through a tilted view: the beam from ``reach`` below the focal plane to ``reach`` above it, as a solid with a hard edge, and the spot in the plane, at world point ``at`` and as bright as ``power``.
+- `beam_brightness(z, reach, waist=TW_GLOW_WAIST, rayleigh=TW_GLOW_RAYLEIGH)`: How bright a glowing beam is drawn a distance z from its focus, 0 to 1: the on-axis intensity (w0 / w)^2 lifted to a floor, so the beam still shows far from the focus, and faded smoothly to nothing at ``reach``.
+- `glowing_trap(view, at, power, color=TWEEZER_COLOR, waist=TW_GLOW_WAIST, rayleigh=TW_GLOW_RAYLEIGH, reach=TW_GLOW_REACH, opacity=TWEEZER_GLOW_OPACITY)`: One trap seen through a tilted view as light: the beam from ``reach`` below the focal plane to ``reach`` above it, at world point ``at`` and as bright as ``power``, over a glowing spot at the focus. ``opacity`` is the beam's, summed over its layers, on its axis at the focus.
+- `glowing_mover(view, at, power)`: A moving (AOD) tweezer as glowing_trap draws it, in its own gold and brighter and wider than the static traps, so it shows among them.
 - `focal_plane(view, half_width, half_height, shown)`: The outline of the focal plane, a rectangle about the view's origin, redrawn as the view moves and as visible as the tracker ``shown`` (0 to 1).
 
 ### `tweezers.tools.holograms`
@@ -606,23 +616,30 @@ this page is for looking a name up. Paths are under `manim_atoms`.
   - `.reset()`: Back to an empty array with no plan, its traps where they started.
   - `.kept()`: Which traps stay on: all of them, until there is a plan.
   - `.trap_positions()`: Where every trap is now, (N, 2).
+  - `.movers()`: Where every moving tweezer is now, (n, 2), and its power, (n,): none unless the plan is an AodPlan.
+  - `.atom_positions()`: Where the atom loaded at each site is now, (N, 2): with its trap, or with the moving tweezer carrying it.
   - `.trap_powers()`: Every trap's power now, 0 to 1.
   - `.atom_opacities()`: How solidly each trap's atom is drawn: 0 for a trap with none.
-  - `.redraw()`: Rebuild the drawing from the trackers: target rings, then the traps, far ones first, then the atoms, far ones first, over all the light: a beam may hide the beam behind it, never an atom.
+  - `.redraw()`: Rebuild the drawing from the trackers: target rings, then the traps, far ones first, then any moving tweezers, then the atoms, far ones first, over all the light: a beam may hide the beam behind it, never an atom.
 - `heading(text)`: A scene's heading, for its upper left corner.
 - `step_caption(text, under)`: The step being shown, in grey under the heading ``under``.
 - `next_step(old, text, under)`: (the new caption, the animation that swaps ``old`` for it): out, then in, so the two are never crossed.
 
 ### `tweezers.scenes.array_3d`
 
-`src/manim_atoms/tweezers/scenes/array_3d.py` — A tweezer array seen from an angle: each trap a focused beam.
+`src/manim_atoms/tweezers/scenes/array_3d.py` — A tweezer array seen from an angle: each trap a focused beam of light.
 
-- Scene `TweezerArray3D(Scene)`: The loaded array tilts from the top-down view into one from an angle, each trap a beam through its atom, and is rearranged there. One beat() per step.
+- Scene `TweezerArray3D(Scene)`: The loaded array tilts from the top-down view into one from an angle, each trap a glowing beam through its atom, and is rearranged there by updating the hologram: every trap moves at once. One beat() per step.
   - `.beat()`: The pause after each step: nothing here, a click on the slide version.
   - `.build()`: Lay out the loaded array in a view that starts top-down, unadded.
   - `.add_all()`: Put everything on, the trackers first so nothing lags them.
   - `.say(text)`: The animation that swaps the caption for ``text``.
+  - `.tilt()`: From the top-down view into the tilted one, and the stop after it.
+  - `.rearrange()`: Image the array, switch off what is not wanted, and move the rest.
   - `uv run manim -ql src/manim_atoms/tweezers/scenes/array_3d.py TweezerArray3D`
+- Scene `TweezerArray3DAOD(TweezerArray3D)`: The same array, tilted the same way, rearranged instead by a moving tweezer: the array stays on, and one atom at a time is carried in from outside the block along the lanes between the traps. One beat() per step.
+  - `.rearrange()`: Image the array, ring the block, and carry the atoms in.
+  - `uv run manim -ql src/manim_atoms/tweezers/scenes/array_3d.py TweezerArray3DAOD`
 - Scene `TweezerArray3DLoop(TweezerArray3D)`: The rearranged block in the tilted view, turning a quarter turn about the optical axis: a square block comes back onto itself, so the clip loops.
   - `uv run manim -ql src/manim_atoms/tweezers/scenes/array_3d.py TweezerArray3DLoop`
 

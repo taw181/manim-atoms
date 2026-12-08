@@ -1,10 +1,12 @@
 """A plane seen from an angle, drawn on a flat scene.
 
-TiltedView is an orthographic view of a world whose x-y plane is the plane
-of interest (an array of traps, a sample, a chip) and whose z is the axis
-out of it. Looking straight down (an elevation of 90 degrees) it is the
-plane itself; lowered, the plane is squashed and things along z stand up.
-The angles can be ValueTrackers, so the view can tilt and turn in a scene.
+TiltedView is a view of a world whose x-y plane is the plane of interest
+(an array of traps, a sample, a chip) and whose z is the axis out of it.
+Looking straight down (an elevation of 90 degrees) it is the plane itself;
+lowered, the plane is squashed and things along z stand up. The angles can
+be ValueTrackers, so the view can tilt and turn in a scene. It is
+orthographic unless it is given an eye ``distance``: then nearer things are
+drawn larger, and the plane's far edge is shorter than its near one.
 """
 
 import numpy as np
@@ -19,18 +21,23 @@ def _read(value):
 
 
 class TiltedView:
-    """An orthographic view of the x-y plane from ``elevation`` above it,
-    turned by ``azimuth`` about z, with the world's origin at ``center`` on
-    screen and one world unit drawn ``scale`` long.
+    """A view of the x-y plane from ``elevation`` above it, turned by
+    ``azimuth`` about z, with the world's origin at ``center`` on screen and
+    one world unit at the origin drawn ``scale`` long.
 
     ``elevation`` and ``azimuth`` are numbers or ValueTrackers, read afresh
-    on every call. An elevation of PI / 2 looks straight down.
+    on every call. An elevation of PI / 2 looks straight down. With no
+    ``distance`` the view is orthographic; with one, it is a perspective
+    view from an eye that far from the origin, in world units, and a point
+    is drawn larger the nearer it is (magnification). The plane through the
+    origin, looked at straight down, is drawn the same either way.
     """
 
-    def __init__(self, center, scale=1.0, elevation=PI / 2, azimuth=0.0):
+    def __init__(self, center, scale=1.0, elevation=PI / 2, azimuth=0.0, distance=None):
         self.center = np.array(center, dtype=float)
         self.scale = scale
         self.elevation, self.azimuth = elevation, azimuth
+        self.distance = distance
 
     def _turned(self, v):
         """(x, y, z) with the azimuth applied: y now runs away from the viewer."""
@@ -41,9 +48,16 @@ class TiltedView:
     def point(self, v):
         """Where the world point ``v`` (x, y and optionally z) lands on screen."""
         x, y, z = self._turned(v)
-        return self.center + self.scale * np.array(
+        return self.center + self.scale * self.magnification(v) * np.array(
             [x, y * self.squash() + z * self.rise(), 0.0]
         )
+
+    def magnification(self, v):
+        """How much larger than at the origin's depth a length at ``v`` is
+        drawn: 1 in an orthographic view, more than 1 nearer the eye."""
+        if self.distance is None:
+            return 1.0
+        return self.distance / (self.distance - self.depth(v))
 
     def depth(self, v):
         """How near the viewer ``v`` is: paint in order of increasing depth."""
@@ -63,7 +77,7 @@ class TiltedView:
 
     def disc(self, at, radius, **style):
         """A circle of ``radius`` lying in the plane about ``at``: an ellipse."""
-        size = 2 * radius * self.scale
+        size = 2 * radius * self.scale * self.magnification(at)
         return Ellipse(width=size, height=size * self.squash(), **style).move_to(self.point(at))
 
     def outline(self, corners, **style):

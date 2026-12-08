@@ -15,7 +15,7 @@ from manim import *
 from manim_atoms.tweezers.style import *
 from manim_atoms.core.optics import gaussian_spot
 from manim_atoms.core.primitives import make_atom
-from manim_atoms.tweezers.physics.rearrangement import positions
+from manim_atoms.tweezers.physics.rearrangement import AodPlan, carried, positions
 
 # --- the array's geometry ----------------------------------------------------
 # A 9 x 9 array loads about forty atoms, enough to fill the 5 x 5 block at
@@ -50,15 +50,23 @@ class TweezerArray(VGroup):
     - ``moved``: how far through the plan's move the kept traps are, 0 to 1.
 
     load() says which traps hold an atom and rearrange() gives it a plan;
-    until it has one, every trap counts as kept. Add ``trackers`` to the
+    until it has one, every trap counts as kept. The plan is a
+    physics.rearrangement.Plan, which moves the traps themselves, or an
+    AodPlan, which keeps every trap where it is and has moving tweezers
+    (drawn by ``draw_mover``, as ``draw_trap`` if not given) carry atoms
+    between them; ``moved`` then runs through its whole schedule. Add ``trackers`` to the
     scene before the array. ``atoms`` is the atoms as last drawn, for
-    core.primitives.fluoresce. ``draw_trap(view, at, power)`` draws one trap.
+    core.primitives.fluoresce. ``draw_trap(view, at, power)`` draws one trap
+    and ``draw_atom(radius=, opacity=)`` one atom (make_atom, or
+    make_glowing_atom among glowing beams).
     """
 
-    def __init__(self, sites, view, draw_trap=spot_trap, atom_radius=TW_ATOM_RADIUS):
+    def __init__(self, sites, view, draw_trap=spot_trap, atom_radius=TW_ATOM_RADIUS,
+                 draw_atom=make_atom, draw_mover=None):
         super().__init__()
         self.sites = np.asarray(sites, dtype=float)
         self.view, self.draw_trap, self.atom_radius = view, draw_trap, atom_radius
+        self.draw_atom, self.draw_mover = draw_atom, draw_mover or draw_trap
         self.loaded = np.zeros(len(self.sites), dtype=bool)
         self.plan = None
         self.on, self.filled, self.ringed = ValueTracker(0), ValueTracker(0), ValueTracker(0)
@@ -93,7 +101,7 @@ class TweezerArray(VGroup):
     def kept(self):
         """Which traps stay on: all of them, until there is a plan."""
         kept = np.ones(len(self.sites), dtype=bool)
-        if self.plan is not None:
+        if self.plan is not None and not isinstance(self.plan, AodPlan):
             kept[:] = False
             kept[self.plan.kept] = True
         return kept
@@ -101,8 +109,23 @@ class TweezerArray(VGroup):
     def trap_positions(self):
         """Where every trap is now, (N, 2)."""
         xy = self.sites.copy()
-        if self.plan is not None:
+        if self.plan is not None and not isinstance(self.plan, AodPlan):
             xy[self.plan.kept] = positions(self.plan, self.moved.get_value())
+        return xy
+
+    def movers(self):
+        """Where every moving tweezer is now, (n, 2), and its power, (n,):
+        none unless the plan is an AodPlan."""
+        if not isinstance(self.plan, AodPlan):
+            return np.zeros((0, 2)), np.zeros(0)
+        return carried(self.plan, self.moved.get_value() * self.plan.duration)
+
+    def atom_positions(self):
+        """Where the atom loaded at each site is now, (N, 2): with its trap,
+        or with the moving tweezer carrying it."""
+        xy = self.trap_positions()
+        if isinstance(self.plan, AodPlan):
+            xy[self.plan.source] = self.movers()[0]
         return xy
 
     def trap_powers(self):
@@ -117,9 +140,12 @@ class TweezerArray(VGroup):
 
     def redraw(self):
         """Rebuild the drawing from the trackers: target rings, then the traps,
-        far ones first, then the atoms, far ones first, over all the light: a
-        beam may hide the beam behind it, never an atom."""
+        far ones first, then any moving tweezers, then the atoms, far ones
+        first, over all the light: a beam may hide the beam behind it, never
+        an atom."""
         xy, powers, shown = self.trap_positions(), self.trap_powers(), self.atom_opacities()
+        held = self.atom_positions()
+        mover_xy, mover_powers = self.movers()
         parts, self.atoms = [], []
         ringed = self.ringed.get_value()
         if self.plan is not None and ringed > 1e-3:
@@ -129,11 +155,14 @@ class TweezerArray(VGroup):
         far_first = np.argsort([self.view.depth(p) for p in xy], kind="stable")
         parts += [self.draw_trap(self.view, xy[i], powers[i]) for i in far_first
                   if powers[i] > 1e-3]
-        for i in far_first:
+        parts += [self.draw_mover(self.view, at, power) for at, power
+                  in zip(mover_xy, mover_powers * self.on.get_value()) if power > 1e-3]
+        for i in np.argsort([self.view.depth(p) for p in held], kind="stable"):
             if shown[i] > 1e-3:
-                atom = make_atom(radius=self.atom_radius * self.view.scale, opacity=shown[i])
+                radius = self.atom_radius * self.view.scale * self.view.magnification(held[i])
+                atom = self.draw_atom(radius=radius, opacity=shown[i])
                 atom[0].set_stroke(opacity=shown[i])
-                atom.move_to(self.view.point(xy[i]))
+                atom.move_to(self.view.point(held[i]))
                 self.atoms.append(atom)
         parts += self.atoms
         # A scene lists what a play moves when the play begins and paints that

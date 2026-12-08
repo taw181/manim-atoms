@@ -1,10 +1,13 @@
 """A tweezer seen from the side: a focused Gaussian beam through a tilted view.
 
-hourglass_trap is the trap drawing a TweezerArray takes for the tilted
-picture: the beam either side of its focus as a solid with a hard edge, cut
-off square at both ends, over the spot in the focal plane. beam_half_width
-is the Gaussian beam it draws; focal_plane is the outline of the plane the
-foci lie in.
+Two trap drawings a TweezerArray can take for the tilted picture.
+glowing_trap is the beam as light: long and thin, brightest at its focus
+and fading toward its ends, translucent so that beams in front and behind
+add up; it suits a perspective view of a whole array. hourglass_trap is the
+beam either side of its focus as a solid with a hard edge, cut off square at
+both ends, over the spot in the focal plane; it suits a few traps seen
+close. beam_half_width is the Gaussian beam both draw; focal_plane is the
+outline of the plane the foci lie in.
 """
 
 import numpy as np
@@ -78,6 +81,82 @@ def hourglass_trap(view, at, power, waist=TW_SPOT_RADIUS, rayleigh=TW_RAYLEIGH,
     parts.add(view.disc(at, waist, stroke_width=0, fill_color=TWEEZER_COLOR,
                         fill_opacity=TWEEZER_OPACITY * power))
     return parts
+
+
+# --- the glowing beam ----------------------------------------------------------
+# Long against the spacing and thin, so a whole array of them stands up as
+# threads rather than a wall: drawn out to TW_GLOW_REACH either side of the
+# focus, where it has flared to about three times its waist. Not to scale:
+# a real beam's Rayleigh range is a few micrometres, a tenth of this.
+TW_GLOW_WAIST = 0.06  # the waist as drawn, in the array's units
+TW_GLOW_RAYLEIGH = 0.9
+TW_GLOW_REACH = 2.6
+TW_GLOW_POINTS = 25  # along each side of the beam, end to end
+TW_GLOW_SPOT = 1.6  # the focal spot's radius, in waists
+
+
+def beam_brightness(z, reach, waist=TW_GLOW_WAIST, rayleigh=TW_GLOW_RAYLEIGH):
+    """How bright a glowing beam is drawn a distance z from its focus, 0 to 1:
+    the on-axis intensity (w0 / w)^2 lifted to a floor, so the beam still
+    shows far from the focus, and faded smoothly to nothing at ``reach``."""
+    z = np.abs(np.asarray(z, dtype=float))
+    focus = (waist / beam_half_width(z, waist, rayleigh)) ** 2
+    lifted = TWEEZER_GLOW_FLOOR + (1 - TWEEZER_GLOW_FLOOR) * focus
+    u = np.clip((z / reach - TWEEZER_GLOW_FADE) / (1 - TWEEZER_GLOW_FADE), 0, 1)
+    return lifted * (1 - u * u * (3 - 2 * u))
+
+
+def glowing_trap(view, at, power, color=TWEEZER_COLOR, waist=TW_GLOW_WAIST,
+                 rayleigh=TW_GLOW_RAYLEIGH, reach=TW_GLOW_REACH,
+                 opacity=TWEEZER_GLOW_OPACITY):
+    """One trap seen through a tilted view as light: the beam from ``reach``
+    below the focal plane to ``reach`` above it, at world point ``at`` and as
+    bright as ``power``, over a glowing spot at the focus. ``opacity`` is the
+    beam's, summed over its layers, on its axis at the focus.
+
+    The beam is nested hourglasses, each filled with a gradient that follows
+    beam_brightness along it, so it is brightest at the focus and fades out
+    toward both ends; the layers are translucent and add to whatever is
+    behind them. Looking straight down the body is left out and the spot is
+    all there is; the body comes up as the view tilts.
+    """
+    at = np.array([*at, 0.0][:3], dtype=float)
+    parts = VGroup()
+    if view.rise() > 1e-3 and power > 1e-3:
+        emerged = power * min(1.0, view.rise() / TW_EMERGED_RISE)
+        zs = np.linspace(-reach, reach, TW_GLOW_POINTS)
+        axis = [view.point(at + OUT * z) for z in zs]
+        widths = [beam_half_width(z, waist, rayleigh) * view.scale * view.magnification(at + OUT * z)
+                  for z in zs]
+        down, up = axis[0], axis[-1]
+        sheen = (up - down) / np.linalg.norm(up - down)
+        across = np.array([sheen[1], -sheen[0], 0.0])
+        stops = np.linspace(-reach, reach, TWEEZER_GLOW_STOPS)
+        profile = beam_brightness(stops, reach, waist, rayleigh)
+        for k in range(TWEEZER_GLOW_LAYERS):
+            share = 1 - k / TWEEZER_GLOW_LAYERS
+            corners = [*[p + across * w * share for p, w in zip(axis, widths)],
+                       *[p - across * w * share for p, w in zip(axis[::-1], widths[::-1])]]
+            layer = VMobject(stroke_width=0).set_points_as_corners([*corners, corners[0]])
+            layer.set_fill(color=[color] * len(stops),
+                           opacity=list(emerged * opacity / TWEEZER_GLOW_LAYERS * profile))
+            layer.set_sheen_direction(sheen)
+            parts.add(layer)
+    if power > 1e-3:
+        radius = waist * TW_GLOW_SPOT
+        parts.add(*[view.disc(at, radius * (1 - k / TWEEZER_GLOW_LAYERS), stroke_width=0,
+                              fill_color=color,
+                              fill_opacity=TWEEZER_OPACITY * power / TWEEZER_GLOW_LAYERS)
+                    for k in range(TWEEZER_GLOW_LAYERS)])
+    return parts
+
+
+def glowing_mover(view, at, power):
+    """A moving (AOD) tweezer as glowing_trap draws it, in its own gold and
+    brighter and wider than the static traps, so it shows among them."""
+    return glowing_trap(view, at, power, color=TWEEZER_MOVER_COLOR,
+                        waist=TW_GLOW_WAIST * TWEEZER_MOVER_WIDTH,
+                        opacity=TWEEZER_MOVER_OPACITY)
 
 
 def focal_plane(view, half_width, half_height, shown):

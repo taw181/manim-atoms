@@ -100,3 +100,50 @@ def test_a_redraw_leaves_nothing_of_the_last_drawing_behind():
     current = {id(m) for m in array.get_family()}
     left_behind = [m for m in listed_by_the_scene if id(m) not in current and m.has_points()]
     assert left_behind == []
+
+
+# --- rearranged by a moving tweezer -----------------------------------------
+
+from manim_atoms.tweezers.physics.rearrangement import plan_aod  # noqa: E402
+
+BIG = square_sites(5, 5, 1.0)
+BIG_LOADED = np.zeros(25, dtype=bool)
+BIG_LOADED[[0, 4, 12, 20, 24, 2]] = True  # the centre and five outside the block
+BLOCK = square_sites(3, 3, 1.0)[:4]  # four sites of the central 3 x 3
+
+
+def aod_array():
+    plan = plan_aod(BIG, BIG_LOADED, BLOCK, 1.0, 2.0, 0.2, 0.3)
+    array = TweezerArray(BIG, TiltedView([0, 0, 0])).load(BIG_LOADED).rearrange(plan)
+    array.on.set_value(1)
+    array.filled.set_value(1)
+    return array, plan
+
+
+def test_a_moving_tweezer_leaves_the_static_traps_where_they_are():
+    array, plan = aod_array()
+    array.moved.set_value(0.5)
+    assert np.allclose(array.trap_positions(), BIG)
+    assert np.all(array.trap_powers() == 1)
+
+
+def test_the_atoms_it_carries_end_on_the_block_and_the_rest_stay():
+    array, plan = aod_array()
+    array.moved.set_value(1)
+    held = array.atom_positions()
+    assert np.allclose(held[plan.source], BIG[plan.target])
+    stay = np.setdiff1d(np.flatnonzero(BIG_LOADED), plan.source)
+    assert np.allclose(held[stay], BIG[stay])
+
+
+def test_moving_tweezers_are_drawn_only_while_a_move_is_on():
+    array, plan = aod_array()
+    assert len(array.movers()[0]) == len(plan.source)
+    for share, lit in ((0, False), (0.5, True), (1, False)):
+        array.moved.set_value(share)
+        assert (array.movers()[1] > 0).any() == lit
+
+
+def test_a_hologram_plan_has_no_moving_tweezers():
+    array = make().load(LOADED).rearrange(plan_rearrangement(SITES, LOADED, TARGETS))
+    assert len(array.movers()[0]) == 0
